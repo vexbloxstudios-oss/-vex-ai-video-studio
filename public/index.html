@@ -1,0 +1,264 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VEX AI VIDEO STUDIO</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #080b14;
+      color: white;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 35px auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .logo {
+      font-size: 30px;
+      font-weight: 900;
+      color: #8b5cf6;
+    }
+
+    header p {
+      color: #9ca3af;
+      margin-top: 10px;
+    }
+
+    .panel {
+      background: #121827;
+      border: 1px solid #263249;
+      border-radius: 18px;
+      padding: 22px;
+    }
+
+    label {
+      display: block;
+      margin: 18px 0 9px;
+      font-weight: bold;
+    }
+
+    textarea, select {
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: 1px solid #344158;
+      background: #080e1c;
+      color: white;
+      font-size: 15px;
+    }
+
+    textarea {
+      min-height: 130px;
+      resize: vertical;
+    }
+
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 22px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #7c3aed, #2563eb);
+      color: white;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 18px;
+      text-align: center;
+      color: #c4b5fd;
+      white-space: pre-wrap;
+    }
+
+    #result {
+      margin-top: 25px;
+      display: none;
+    }
+
+    video {
+      width: 100%;
+      border-radius: 12px;
+      margin-top: 15px;
+      background: black;
+    }
+
+    .download {
+      display: block;
+      text-align: center;
+      margin-top: 15px;
+      color: #a78bfa;
+      text-decoration: none;
+    }
+
+    footer {
+      text-align: center;
+      color: #64748b;
+      margin-top: 30px;
+      font-size: 13px;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header>
+      <div class="logo">VEX AI 🎬</div>
+      <h1>VIDEO STUDIO</h1>
+      <p>Turn your imagination into AI videos.</p>
+    </header>
+
+    <section class="panel">
+      <label for="prompt">Describe your video</label>
+      <textarea id="prompt"
+        placeholder="A futuristic city at night, flying cars, cinematic lighting..."></textarea>
+
+      <label for="ratio">Video aspect ratio</label>
+      <select id="ratio">
+        <option value="9:16">9:16 - TikTok / Reels</option>
+        <option value="16:9">16:9 - YouTube</option>
+      </select>
+
+      <label for="duration">Video duration</label>
+      <select id="duration">
+        <option value="5">5 seconds</option>
+        <option value="10">10 seconds</option>
+      </select>
+
+      <button id="generateBtn" onclick="generateVideo()">
+        ✨ GENERATE VIDEO
+      </button>
+
+      <div id="status"></div>
+
+      <div id="result">
+        <h3>Your video is ready! 🎉</h3>
+        <video id="video" controls playsinline></video>
+        <a id="download" class="download" download="vex-ai-video.mp4">
+          ⬇ Download Video
+        </a>
+      </div>
+    </section>
+
+    <footer>
+      © 2026 VEXBLOX STUDIOS · VEX AI VIDEO STUDIO
+    </footer>
+  </main>
+
+  <script>
+    const statusBox = document.getElementById("status");
+    const button = document.getElementById("generateBtn");
+
+    async function generateVideo() {
+      const prompt = document.getElementById("prompt").value.trim();
+      const ratio = document.getElementById("ratio").value;
+      const duration = Number(document.getElementById("duration").value);
+
+      if (!prompt) {
+        statusBox.textContent = "Please enter a video description.";
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = "GENERATING...";
+      statusBox.textContent = "Starting your video generation...";
+      document.getElementById("result").style.display = "none";
+
+      try {
+        const response = await fetch("/api/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt,
+            aspect_ratio: ratio,
+            seconds: duration
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Could not start generation.");
+        }
+
+        const videoId = data.video_id || data.id;
+
+        if (!videoId) {
+          throw new Error("The server did not return a video ID.");
+        }
+
+        statusBox.textContent = "Your video is being created...";
+
+        for (let i = 0; i < 90; i++) {
+          await new Promise(resolve => setTimeout(resolve, 5000));
+
+          const check = await fetch(
+            "/api/status/" + encodeURIComponent(videoId)
+          );
+
+          const result = await check.json();
+
+          if (!check.ok) {
+            throw new Error(result.error || "Could not check video status.");
+          }
+
+          const videoUrl =
+            result.video_url ||
+            result.url ||
+            result.video?.url ||
+            result.data?.video_url;
+
+          if (videoUrl) {
+            document.getElementById("video").src = videoUrl;
+            document.getElementById("download").href = videoUrl;
+            document.getElementById("result").style.display = "block";
+            statusBox.textContent = "Video generated successfully!";
+            return;
+          }
+
+          if (["failed", "error"].includes(
+            String(result.status || "").toLowerCase()
+          )) {
+            throw new Error(result.error || "Video generation failed.");
+          }
+
+          statusBox.textContent =
+            "Creating your video... Please wait (" + (i + 1) + ")";
+        }
+
+        throw new Error("Generation timed out. Please try again.");
+
+      } catch (error) {
+        statusBox.textContent = "Error: " + error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = "✨ GENERATE VIDEO";
+      }
+    }
+  </script>
+</body>
+</html>
